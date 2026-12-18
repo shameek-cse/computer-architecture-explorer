@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArchLab — Cache, Virtual Memory, Datapath &amp; Read/Write Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <rect x="8" y="8" width="8" height="8" rx="1" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">ArchLab</span>
+          <span class="brand-sub">Computer Architecture Interactive Studio</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Modules">
+        <button class="nav-btn active" data-tab="overview">Overview</button>
+        <button class="nav-btn" data-tab="cache">Cache Memory</button>
+        <button class="nav-btn" data-tab="virtual">Virtual Memory</button>
+        <button class="nav-btn" data-tab="datapath">Data Path</button>
+        <button class="nav-btn" data-tab="rw">Read / Write Access</button>
+        <button class="nav-btn" data-tab="quiz">Knowledge Check</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="theme-toggle" class="icon-btn" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <span id="theme-icon">☀</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="content-area">
+      <!-- ==================== OVERVIEW TAB ==================== -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="hero-card">
+          <div class="hero-copy">
+            <span class="eyebrow">End-to-End Memory &amp; Execution Architecture</span>
+            <h1>How a CPU Executes an Instruction &amp; Accesses Memory</h1>
+            <p>
+              Modern processors bridge a 100&times; speed gap between nanosecond registers and slow main memory using
+              <strong>virtual address translation</strong>, multi-level <strong>cache hierarchies</strong>, carefully
+              timed <strong>datapaths</strong>, and synchronized <strong>read/write bus protocols</strong>.
+              Explore each subsystem below or trace a live <code>LW</code> / <code>SW</code> request across all four layers.
+            </p>
+            <div class="hero-actions">
+              <button class="btn primary" data-jump="cache">Explore Cache Memory</button>
+              <button class="btn secondary" data-jump="datapath">Inspect Data Path</button>
+            </div>
+          </div>
+          <div class="hero-metrics">
+            <div class="metric-box">
+              <span class="metric-label">Registers</span>
+              <span class="metric-val mono">~0.3 ns</span>
+              <span class="metric-sub">100s of Bytes</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">L1 Cache (SRAM)</span>
+              <span class="metric-val mono">~1 ns</span>
+              <span class="metric-sub">32–64 KB</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Main RAM (DRAM)</span>
+              <span class="metric-val mono">~60–100 ns</span>
+              <span class="metric-sub">Gigabytes</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">NVMe / Disk Swap</span>
+              <span class="metric-val mono">~50,000+ ns</span>
+              <span class="metric-sub">Terabytes</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Interactive End-to-End Trace: From Instruction to Memory Cell</h2>
+              <p class="muted">Click any stage in the pipeline below to see how all four topics work together during a single memory load or store.</p>
+            </div>
+            <div class="pill-group" id="overview-op-toggle">
+              <button class="pill active" data-op="load">Trace Load (LW x5, 8(x1))</button>
+              <button class="pill" data-op="store">Trace Store (SW x5, 8(x1))</button>
+            </div>
+          </div>
+
+          <div class="journey-rail" id="overview-rail">
+            <button class="journey-node active" data-stage="0">
+              <span class="stage-num">01</span>
+              <span class="stage-title">Data Path</span>
+              <span class="stage-sub">ALU computes EA</span>
+            </button>
+            <span class="rail-arrow">&rarr;</span>
+            <button class="journey-node" data-stage="1">
+              <span class="stage-num">02</span>
+              <span class="stage-title">Virtual Memory</span>
+              <span class="stage-sub">TLB &amp; Page Walk</span>
+            </button>
+            <span class="rail-arrow">&rarr;</span>
+            <button class="journey-node" data-stage="2">
+              <span class="stage-num">03</span>
+              <span class="stage-title">Cache Memory</span>
+              <span class="stage-sub">Tag / Index / Offset</span>
+            </button>
+            <span class="rail-arrow">&rarr;</span>
+            <button class="journey-node" data-stage="3">
+              <span class="stage-num">04</span>
+              <span class="stage-title">Read / Write Bus</span>
+              <span class="stage-sub">DRAM &amp; Timing</span>
+            </button>
+          </div>
+
+          <div class="journey-detail" id="overview-detail"></div>
+        </div>
+
+        <div class="grid-4">
+          <article class="concept-card" data-jump-card="cache">
+            <div class="concept-icon cyan">C</div>
+            <h3>1. Cache Memory</h3>
+            <p>Exploits temporal and spatial locality using SRAM blocks, Tag/Set/Offset fields, associativity, LRU replacement, and Write-Back/Write-Through policies.</p>
+            <span class="card-link">Open Cache Simulator &rarr;</span>
+          </article>
+          <article class="concept-card" data-jump-card="virtual">
+            <div class="concept-icon violet">V</div>
+            <h3>2. Virtual Memory</h3>
+            <p>Gives every process an isolated address space via pages, Page Tables, fast TLB translation caches, protection bits, and demand paging on page faults.</p>
+            <span class="card-link">Open VM &amp; TLB Simulator &rarr;</span>
+          </article>
+          <article class="concept-card" data-jump-card="datapath">
+            <div class="concept-icon emerald">D</div>
+            <h3>3. Data Path Design</h3>
+            <p>Connects PC, Instruction Memory, Register File, ALU, Data Memory, and Muxes orchestrated by Control Signals across Fetch, Decode, Execute, Memory, and Writeback.</p>
+            <span class="card-link">Open Datapath Stepper &rarr;</span>
+          </article>
+          <article class="concept-card" data-jump-card="rw">
+            <div class="concept-icon amber">R/W</div>
+            <h3>4. Read &amp; Write Access</h3>
+            <p>Drives Address, Data, and Control buses with strict clock timing, wait states, alignment checks, endianness byte ordering, and write buffers.</p>
+            <span class="card-link">Open Bus &amp; Timing Lab &rarr;</span>
+          </article>
+        </div>
+      </section>
+
+      <!-- ==================== CACHE MEMORY TAB ==================== -->
+      <section id="tab-cache" class="tab-panel">
+        <div class="section-intro">
+          <div>
+            <span class="eyebrow">Memory Hierarchy &amp; Locality</span>
+            <h1>Cache Memory Architecture</h1>
+            <p class="muted">A small, ultra-fast SRAM buffer close to the CPU core that stores copies of frequently or recently used main memory blocks.</p>
+          </div>
+          <div class="formula-chip mono" title="Average Memory Access Time">
+            AMAT = Hit Time + (Miss Rate &times; Miss Penalty)
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="info-card">
+            <h3>Address Anatomy</h3>
+            <p>Every physical address splits into three fields from MSB to LSB:</p>
+            <div class="bit-bar">
+              <div class="bit-seg tag">Tag<span>Upper bits</span></div>
+              <div class="bit-seg index">Index<span>Selects Set</span></div>
+              <div class="bit-seg offset">Offset<span>Byte in Block</span></div>
+            </div>
+            <ul class="compact-list">
+              <li><strong>Offset bits:</strong> <span class="mono">log2(Block Size)</span></li>
+              <li><strong>Index bits:</strong> <span class="mono">log2(Num Sets)</span></li>
+              <li><strong>Tag bits:</strong> Remaining high-order bits</li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3>Associativity Mapping</h3>
+            <ul class="compact-list">
+              <li><strong>Direct-Mapped (1-Way):</strong> Each memory block maps to exactly 1 cache line (<span class="mono">Index = Block % Lines</span>). Fast lookup, higher conflict misses.</li>
+              <li><strong>N-Way Set-Associative:</strong> Cache is divided into sets of <em>N</em> ways. A block maps to one set and can occupy any of its <em>N</em> slots.</li>
+              <li><strong>Fully Associative:</strong> Only 1 set; any block can reside in any line (no Index bits; all lines searched in parallel).</li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3>Replacement &amp; Write Policies</h3>
+            <ul class="compact-list">
+              <li><strong>LRU (Least Recently Used):</strong> Evicts the way unused for the longest time.</li>
+              <li><strong>FIFO:</strong> Evicts the oldest loaded block in the set.</li>
+              <li><strong>Write-Through:</strong> Updates cache &amp; RAM immediately (simpler, higher bus traffic).</li>
+              <li><strong>Write-Back:</strong> Updates cache only and sets the <strong>Dirty (D)</strong> bit; writes to RAM only upon eviction.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card sim-card">
+          <div class="card-header">
+            <div>
+              <h2>Interactive Cache Simulator (12-bit Physical Address Space)</h2>
+              <p class="muted">Configure cache geometry, choose a workload or enter hex/decimal addresses, and watch Tag/Index/Offset matching in real time.</p>
+            </div>
+            <div class="sim-controls-inline">
+              <button class="btn small secondary" id="cache-reset-btn">Reset Cache</button>
+            </div>
+          </div>
+
+          <div class="config-grid">
+            <label class="field">
+              <span>Cache Lines</span>
+              <select id="cache-lines-select">
+                <option value="4">4 Lines</option>
+                <option value="8" selected>8 Lines</option>
+                <option value="16">16 Lines</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Block Size</span>
+              <select id="cache-block-select">
+                <option value="4">4 Bytes (2 offset bits)</option>
+                <option value="8" selected>8 Bytes (3 offset bits)</option>
+                <option value="16">16 Bytes (4 offset bits)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Associativity</span>
+              <select id="cache-assoc-select">
+                <option value="1">Direct-Mapped (1-way)</option>
+                <option value="2" selected>2-Way Set Associative</option>
+                <option value="4">4-Way Set Associative</option>
+                <option value="full">Fully Associative</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Replacement</span>
+              <select id="cache-repl-select">
+                <option value="lru" selected>LRU (Least Recently Used)</option>
+                <option value="fifo">FIFO (First-In First-Out)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Write Policy</span>
+              <select id="cache-write-select">
+                <option value="wb" selected>Write-Back (Dirty Bit)</option>
+                <option value="wt">Write-Through</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="cache-geometry-bar" id="cache-geometry-bar"></div>
+
+          <div class="trace-bar">
+            <div class="trace-presets">
+              <span class="muted small-label">Presets:</span>
+              <button class="pill small" data-cache-preset="spatial">Spatial Locality</button>
+              <button class="pill small" data-cache-preset="temporal">Temporal Loop</button>
+              <button class="pill small" data-cache-preset="conflict">Conflict Thrashing</button>
+              <button class="pill small" data-cache-preset="rw">Mixed Read / Write</button>
+            </div>
+            <div class="trace-input-row">
+              <input id="cache-trace-input" class="mono input-text" type="text" value="R 0x040, R 0x044, R 0x048, W 0x04C, R 0x080, R 0x040, W 0x140, R 0x240" aria-label="Memory access trace" />
+              <button class="btn primary small" id="cache-step-btn">Step Next</button>
+              <button class="btn secondary small" id="cache-run-btn">Run All</button>
+            </div>
+          </div>
+
+          <div class="sim-split">
+            <div class="sim-left">
+              <div class="breakdown-panel" id="cache-last-breakdown">
+                <div class="muted">Click <strong>Step Next</strong> or <strong>Run All</strong> to trace an address lookup.</div>
+              </div>
+              <div class="stats-row" id="cache-stats-row"></div>
+              <div class="table-wrap">
+                <table class="data-table" id="cache-table">
+                  <thead>
+                    <tr>
+                      <th>Set</th>
+                      <th>Way</th>
+                      <th>Valid</th>
+                      <th>Dirty</th>
+                      <th>Tag</th>
+                      <th>Block Addr Range</th>
+                      <th>Age / Order</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="sim-right">
+              <h3>Access Trace Log</h3>
+              <div class="log-box mono" id="cache-log"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIRTUAL MEMORY TAB ==================== -->
+      <section id="tab-virtual" class="tab-panel">
+        <div class="section-intro">
+          <div>
+            <span class="eyebrow">Address Translation &amp; Protection</span>
+            <h1>Virtual Memory &amp; TLB Translation</h1>
+            <p class="muted">Decouples a program's contiguous virtual address space from fragmented physical RAM, enabling isolation, protection, and larger apparent memory.</p>
+          </div>
+          <div class="formula-chip mono">
+            VA = [ VPN | Page Offset ] &rarr; PA = [ PFN | Page Offset ]
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="info-card">
+            <h3>Pages &amp; Page Tables</h3>
+            <p>Virtual memory divides into fixed-size <strong>Pages</strong> (e.g., 4 KB), mapped to physical <strong>Frames</strong> in RAM.</p>
+            <ul class="compact-list">
+              <li><strong>Page Offset</strong> passes through unchanged (<span class="mono">log2(PageSize)</span> bits).</li>
+              <li><strong>VPN</strong> indexes the OS-managed <strong>Page Table</strong> (pointed to by <code>CR3</code> / <code>SATP</code>).</li>
+              <li><strong>Control Bits:</strong> Valid (V), Read/Write (R/W), User/Kernel (U), Dirty (D), Accessed (A).</li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3>TLB (Translation Lookaside Buffer)</h3>
+            <p>Because the Page Table resides in slow main memory, reading it on every memory instruction would double latency.</p>
+            <ul class="compact-list">
+              <li>The <strong>TLB</strong> is a small, hardware associative cache storing recent <span class="mono">VPN &rarr; PFN</span> mappings.</li>
+              <li><strong>TLB Hit:</strong> Zero extra memory cycles (~1 cycle).</li>
+              <li><strong>TLB Miss:</strong> Hardware or OS walks the Page Table, refills TLB, then retries.</li>
+            </ul>
+          </div>
+
+          <div class="info-card">
+            <h3>Page Faults &amp; Swapping</h3>
+            <p>When a Page Table Entry has <span class="mono">Valid = 0</span>, the page is not currently in physical RAM.</p>
+            <ul class="compact-list">
+              <li>CPU raises a <strong>Page Fault</strong> trap to the OS kernel.</li>
+              <li>OS selects a victim frame (writing it to disk if Dirty), loads the missing page from swap/storage, updates the PTE, and restarts the instruction.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card sim-card">
+          <div class="card-header">
+            <div>
+              <h2>Interactive Virtual-to-Physical Translator (16-bit VA / 14-bit PA, 256B Pages)</h2>
+              <p class="muted">Test TLB hits, Page Table walks, Page Faults (disk swap-in), and Write Protection faults.</p>
+            </div>
+            <button class="btn small secondary" id="vm-reset-btn">Reset TLB &amp; Tables</button>
+          </div>
+
+          <div class="vm-controls">
+            <div class="vm-input-group">
+              <label class="field">
+                <span>Virtual Address (Hex)</span>
+                <input id="vm-va-input" class="mono input-text" type="text" value="0x03A4" maxlength="6" />
+              </label>
+              <label class="field">
+                <span>Access Type</span>
+                <select id="vm-op-select">
+                  <option value="R" selected>READ (Load)</option>
+                  <option value="W">WRITE (Store)</option>
+                </select>
+              </label>
+              <button class="btn primary" id="vm-translate-btn">Translate &amp; Access</button>
+            </div>
+            <div class="trace-presets">
+              <span class="muted small-label">Try Scenarios:</span>
+              <button class="pill small" data-vm-va="0x03A4" data-vm-op="R">TLB Hit (0x03A4 R)</button>
+              <button class="pill small" data-vm-va="0x051C" data-vm-op="R">TLB Miss / PT Hit (0x051C R)</button>
+              <button class="pill small" data-vm-va="0x0920" data-vm-op="W">Page Fault (0x0920 W)</button>
+              <button class="pill small" data-vm-va="0x0108" data-vm-op="W">Protection Fault (0x0108 W)</button>
+            </div>
+          </div>
+
+          <div class="vm-pipeline" id="vm-pipeline">
+            <div class="vm-stage" id="vm-stage-va">
+              <span class="stage-tag">1. Virtual Address</span>
+              <div class="vm-stage-body mono" id="vm-va-box">Enter address &amp; click Translate</div>
+            </div>
+            <span class="rail-arrow">&rarr;</span>
+            <div class="vm-stage" id="vm-stage-tlb">
+              <span class="stage-tag">2. TLB Lookup</span>
+              <div class="vm-stage-body mono" id="vm-tlb-box">4-entry Fully Associative</div>
+            </div>
+            <span class="rail-arrow">&rarr;</span>
+            <div class="vm-stage" id="vm-stage-pt">
+              <span class="stage-tag">3. Page Table / OS</span>
+              <div class="vm-stage-body mono" id="vm-pt-box">16 Virtual Pages (VPN 0x0..0xF)</div>
+            </div>
+            <span class="rail-arrow">&rarr;</span>
+            <div class="vm-stage" id="vm-stage-pa">
+              <span class="stage-tag">4. Physical Address</span>
+              <div class="vm-stage-body mono" id="vm-pa-box">PFN + Offset</div>
+            </div>
+          </div>
+
+          <div class="vm-tables-grid">
+            <div>
+              <h3>TLB (4-Entry Hardware Cache, LRU)</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="vm-tlb-table">
+                  <thead>
+                    <tr><th>Slot</th><th>Valid</th><th>VPN</th><th>PFN</th><th>Perm</th><th>LRU</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <h3 class="mt-md">Translation Event Log</h3>
+              <div class="log-box mono" id="vm-log"></div>
+            </div>
+            <div>
+              <h3>OS Page Table (Selected Process)</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="vm-pt-table">
+                  <thead>
+                    <tr><th>VPN</th><th>Valid</th><th>PFN / Swap</th><th>Perm</th><th>Dirty</th><th>Location</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== DATA PATH DESIGN TAB ==================== -->
+      <section id="tab-datapath" class="tab-panel">
+        <div class="section-intro">
+          <div>
+            <span class="eyebrow">Processor Microarchitecture</span>
+            <h1>Data Path &amp; Control Design</h1>
+            <p class="muted">How instructions flow through combinational logic (ALU, Muxes, ImmGen) and state elements (PC, Registers, Memory) driven by Control Signals.</p>
+          </div>
+          <div class="pill-group" id="dp-mode-toggle">
+            <button class="pill active" data-dp-mode="single">5-Step Execution Trace</button>
+            <button class="pill" data-dp-mode="pipeline">5-Stage Pipeline View</button>
+          </div>
+        </div>
+
+        <div class="card sim-card">
+          <div class="dp-toolbar">
+            <div class="dp-instr-select">
+              <label class="field inline-field">
+                <span>Instruction:</span>
+                <select id="dp-instr-select">
+                  <option value="ADD">ADD x5, x1, x2 &nbsp;(R-type: x5 = x1 + x2)</option>
+                  <option value="SUB">SUB x6, x3, x4 &nbsp;(R-type: x6 = x3 - x4)</option>
+                  <option value="LW">LW x7, 8(x1) &nbsp;&nbsp;(Load: x7 = Mem[x1 + 8])</option>
+                  <option value="SW">SW x2, 12(x1) &nbsp;(Store: Mem[x1 + 12] = x2)</option>
+                  <option value="BEQ">BEQ x1, x2, +16 (Branch if x1 == x2)</option>
+                </select>
+              </label>
+            </div>
+            <div class="dp-stage-pills" id="dp-stage-pills">
+              <button class="pill active" data-dp-stage="0">1. IF (Fetch)</button>
+              <button class="pill" data-dp-stage="1">2. ID (Decode)</button>
+              <button class="pill" data-dp-stage="2">3. EX (Execute)</button>
+              <button class="pill" data-dp-stage="3">4. MEM (Memory)</button>
+              <button class="pill" data-dp-stage="4">5. WB (Writeback)</button>
+            </div>
+            <div class="dp-step-btns">
+              <button class="btn small secondary" id="dp-prev-btn">&larr; Prev</button>
+              <button class="btn small primary" id="dp-next-btn">Next Stage &rarr;</button>
+            </div>
+          </div>
+
+          <div class="dp-canvas-wrap">
+            <svg id="dp-svg" viewBox="0 0 1060 460" class="dp-svg" role="img" aria-label="Interactive CPU Datapath Schematic"></svg>
+          </div>
+
+          <div class="dp-bottom-grid">
+            <div class="dp-inspector" id="dp-inspector">
+              <h3>Active Stage &amp; Component Inspector</h3>
+              <p class="muted">Click any block in the diagram above (PC, Instruction Memory, Control Unit, Register File, ALU, Data Memory, Muxes) or step through stages.</p>
+              <div id="dp-stage-explain"></div>
+            </div>
+            <div class="dp-signals-panel">
+              <h3>Control Unit Signals &amp; Datapath Values</h3>
+              <div class="signal-grid" id="dp-signal-grid"></div>
+              <div class="dp-pipeline-box" id="dp-pipeline-box" hidden></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="info-card">
+            <h3>Single-Cycle vs. Multi-Cycle</h3>
+            <p><strong>Single-Cycle:</strong> Every instruction completes in 1 long clock period determined by the slowest instruction (usually <code>LW</code>). Simple control, poor clock frequency.</p>
+            <p><strong>Multi-Cycle:</strong> Breaks execution into IF/ID/EX/MEM/WB steps so faster instructions (<code>BEQ</code>, <code>ADD</code>) take fewer cycles.</p>
+          </div>
+          <div class="info-card">
+            <h3>5-Stage Pipelining</h3>
+            <p>Places <strong>Pipeline Registers</strong> (<code>IF/ID</code>, <code>ID/EX</code>, <code>EX/MEM</code>, <code>MEM/WB</code>) between stages so up to 5 instructions overlap concurrently, aiming for IPC &approx; 1.</p>
+          </div>
+          <div class="info-card">
+            <h3>Pipeline Hazards</h3>
+            <ul class="compact-list">
+              <li><strong>Structural:</strong> Hardware resource clash (solved by split I-Cache &amp; D-Cache).</li>
+              <li><strong>Data:</strong> Read-After-Write dependency (solved via <strong>Forwarding/Bypassing</strong> or 1-cycle stall on Load-Use).</li>
+              <li><strong>Control:</strong> Branches change PC (mitigated by <strong>Branch Prediction</strong>).</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== READ / WRITE ACCESS TAB ==================== -->
+      <section id="tab-rw" class="tab-panel">
+        <div class="section-intro">
+          <div>
+            <span class="eyebrow">Bus Protocols, Timing &amp; Memory Layout</span>
+            <h1>Read &amp; Write Access Mechanics</h1>
+            <p class="muted">What physically happens across the Address, Data, and Control buses when the CPU reads or writes bytes, words, or cache lines.</p>
+          </div>
+          <div class="formula-chip mono">
+            Bus Cycle: Address Setup &rarr; RD#/WR# Assert &rarr; WAIT#/READY &rarr; Data Latch
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="info-card">
+            <h3>System Bus Signals</h3>
+            <ul class="compact-list">
+              <li><strong>Address Bus (Unidirectional):</strong> CPU drives target physical address.</li>
+              <li><strong>Data Bus (Bidirectional):</strong> Carries data from Memory&rarr;CPU on Read, or CPU&rarr;Memory on Write (tri-state drivers).</li>
+              <li><strong>Control Bus:</strong> <code>MREQ#</code> (Memory Request), <code>RD#</code> / <code>WR#</code> strobes, byte-enable lanes <code>BE[3:0]</code>, and <code>READY</code> / <code>WAIT#</code> handshake.</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h3>Alignment &amp; Endianness</h3>
+            <ul class="compact-list">
+              <li><strong>Aligned Access:</strong> A 4-byte word at <span class="mono">addr % 4 == 0</span> completes in 1 bus transfer; unaligned accesses may require 2 transfers or trap.</li>
+              <li><strong>Little-Endian (x86/RISC-V):</strong> LSB stored at lowest address.</li>
+              <li><strong>Big-Endian (Network/Classic):</strong> MSB stored at lowest address.</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h3>SRAM vs. DRAM &amp; Write Buffers</h3>
+            <ul class="compact-list">
+              <li><strong>SRAM (Cache):</strong> 6-transistor flip-flop; static, no refresh, fast.</li>
+              <li><strong>DRAM (Main RAM):</strong> 1T+1C capacitor; multiplexed Row (<code>RAS#</code>) &amp; Column (<code>CAS#</code>), destructive read, periodic refresh.</li>
+              <li><strong>Write Buffer:</strong> FIFO holding pending stores so CPU doesn't stall on slow RAM writes.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card sim-card">
+          <div class="card-header">
+            <div>
+              <h2>Interactive Read / Write Bus Cycle, Timing &amp; Endianness Lab</h2>
+              <p class="muted">Execute a Read or Write operation and inspect the clocked bus waveform, byte-addressable memory cells, and cache-to-RAM write behavior.</p>
+            </div>
+            <button class="btn small secondary" id="rw-reset-btn">Reset RAM</button>
+          </div>
+
+          <div class="config-grid">
+            <label class="field">
+              <span>Operation</span>
+              <select id="rw-op-select">
+                <option value="WRITE" selected>CPU WRITE (Store)</option>
+                <option value="READ">CPU READ (Load)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Width</span>
+              <select id="rw-width-select">
+                <option value="4" selected>Word (32-bit / 4 Bytes)</option>
+                <option value="2">Halfword (16-bit / 2 Bytes)</option>
+                <option value="1">Byte (8-bit / 1 Byte)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Address (0x00–0x0F)</span>
+              <select id="rw-addr-select">
+                <option value="0" selected>0x00 (Aligned)</option>
+                <option value="2">0x02 (Half-aligned / Unaligned Word)</option>
+                <option value="4">0x04 (Aligned)</option>
+                <option value="5">0x05 (Unaligned)</option>
+                <option value="8">0x08 (Aligned)</option>
+                <option value="12">0x0C (Aligned)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Write Data (Hex)</span>
+              <input id="rw-data-input" class="mono input-text" type="text" value="0x1234ABCD" maxlength="10" />
+            </label>
+            <label class="field">
+              <span>Endianness</span>
+              <select id="rw-endian-select">
+                <option value="little" selected>Little-Endian (LSB @ low addr)</option>
+                <option value="big">Big-Endian (MSB @ low addr)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Memory Speed</span>
+              <select id="rw-wait-select">
+                <option value="0">0 Wait States (Fast SRAM)</option>
+                <option value="2" selected>2 Wait States (Typical DRAM)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="rw-action-bar">
+            <button class="btn primary" id="rw-exec-btn">Execute Bus Transaction</button>
+            <div id="rw-status-banner" class="status-banner mono">Ready — Configure parameters and click Execute Bus Transaction.</div>
+          </div>
+
+          <div class="rw-visual-grid">
+            <div>
+              <h3>Clocked Bus Timing Waveform</h3>
+              <div class="waveform-wrap">
+                <svg id="rw-waveform-svg" viewBox="0 0 760 250" class="waveform-svg"></svg>
+              </div>
+              <h3 class="mt-md">Transaction Phase Breakdown</h3>
+              <div class="log-box mono" id="rw-log"></div>
+            </div>
+            <div>
+              <h3>Byte-Addressable Physical Memory (16 Bytes)</h3>
+              <div class="mem-grid" id="rw-mem-grid"></div>
+              <div class="endian-legend muted">
+                <span>Highlighted cells show bytes touched by the latest transaction.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== KNOWLEDGE CHECK TAB ==================== -->
+      <section id="tab-quiz" class="tab-panel">
+        <div class="section-intro">
+          <div>
+            <span class="eyebrow">Self-Assessment</span>
+            <h1>Architecture Knowledge Check</h1>
+            <p class="muted">Test your understanding of Cache Memory, Virtual Memory, Data Path Design, and Read/Write Access.</p>
+          </div>
+          <div class="formula-chip mono" id="quiz-score-chip">Score: 0 / 8</div>
+        </div>
+
+        <div id="quiz-container" class="quiz-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
